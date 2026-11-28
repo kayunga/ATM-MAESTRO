@@ -98,14 +98,7 @@ class EngineerController extends Controller
         DB::transaction(function () use ($engineer) {
             $user = User::find($engineer->user_id);
 
-            if ($user) {
-                DB::table('calls')->where('assigned_by', $user->id)->update(['assigned_by' => null]);
-                DB::table('job_cards')->where('reviewed_by', $user->id)->update(['reviewed_by' => null]);
-
-                $engineer->user()->dissociate();
-                $engineer->save();
-                $user->delete();
-            }
+            $user?->delete();
 
             $engineer->delete();
         });
