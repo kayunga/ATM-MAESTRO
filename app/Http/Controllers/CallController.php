@@ -16,13 +16,7 @@ class CallController extends Controller
         $status   = $request->query('status', 'pending');
         $priority = $request->query('priority', 'all');
 
-        // Update SLA and call type state before returning any call data.
-        Call::whereNotIn('status', ['resolved'])
-            ->whereNotNull('sla_breach_at')
-            ->where('sla_breached', false)
-            ->where('sla_breach_at', '<', now())
-            ->update(['sla_breached' => true]);
-
+        // Auto-age new calls to "old" if logged on a previous date.
         Call::whereNotIn('status', ['resolved'])
             ->where('call_type', 'new')
             ->whereDate('created_at', '<', now()->toDateString())

@@ -157,7 +157,7 @@ class JobCardController extends Controller
             ...$data,
             'engineer_id' => $engineer->id,
             'technician_signature' => $submitNow ? $engineer->signature : null,
-            'phone_support' => $data['phone_support'] ?? false,
+            'phone_support' => (bool) ($data['phone_support'] ?? false),
             'attachments' => $attachments ?: null,
             'status' => $submitNow ? 'submitted' : 'draft',
             'submitted_at' => $submitNow ? now() : null,
@@ -213,6 +213,9 @@ class JobCardController extends Controller
             'files.*' => ['file', 'max:20480', 'mimes:jpg,jpeg,png,gif,pdf,doc,docx'],
         ]);
         unset($data['files']);
+        if (array_key_exists('phone_support', $data)) {
+            $data['phone_support'] = (bool) $data['phone_support'];
+        }
         $attachments = $jobCard->attachments ?? [];
         foreach ($request->file('files', []) as $file) {
             $path = $file->store("job-cards/{$engineer->id}", 'public');

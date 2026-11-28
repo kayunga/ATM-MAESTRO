@@ -25,20 +25,14 @@ class EngineerCallController extends Controller
             'include_resolved' => ['sometimes', 'boolean'],
         ]);
 
-        // Refresh sla_breached flags
-        Call::whereNotIn('status', ['resolved','escalated'])
-            ->whereNotNull('sla_breach_at')
-            ->where('sla_breached', false)
-            ->where('sla_breach_at', '<', now())
-            ->update(['sla_breached' => true]);
-
         // Auto-age new calls to "old" if logged on a previous date
         Call::whereNotIn('status', ['resolved','escalated'])
             ->where('call_type', 'new')
             ->whereDate('created_at', '<', now()->toDateString())
             ->update(['call_type' => 'old']);
 
-        $query = Call::with(['atm.bank', 'engineer', 'jobCards'])
+        $query = Call::with(['atm.bank', 'engineer'])
+            ->withCount('jobCards')
             ->when(
                 !($filters['include_resolved'] ?? false) || ($filters['scope'] ?? 'all') !== 'mine',
                 fn($query) => $query->whereNotIn('status', ['resolved']),
@@ -147,7 +141,7 @@ class EngineerCallController extends Controller
             'custodian1_signature' => $data['custodian1_signature'] ?? null,
             'custodian2_name'  => $data['custodian2_name'] ?? null,
             'custodian2_signature' => $data['custodian2_signature'] ?? null,
-            'phone_support'    => $data['phone_support'],
+            'phone_support'    => (bool) $data['phone_support'],
             'quarter'          => $quarter,
             'year'             => $closedAt->year,
             'notes'            => $data['notes'] ?? null,
@@ -254,7 +248,7 @@ class EngineerCallController extends Controller
             'sla_breached'      => $slaBreached,
             'sla_minutes'       => $slaMinutes,
             'sla_hours_allowed' => self::SLA_HOURS[$call->priority] ?? 3,
-            'job_cards_count'   => $call->jobCards->count(),
+            'job_cards_count'   => $call->job_cards_count ?? $call->jobCards->count(),
             'is_mine'           => $call->engineer?->user_id === Auth::id(),
             'atm' => [
                 'id'          => $call->atm->id,

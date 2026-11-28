@@ -24,6 +24,10 @@ class AtmController extends Controller
             'notes'         => 'nullable|string',
         ]);
 
+        if (array_key_exists('has_gbna', $validated)) {
+            $validated['has_gbna'] = (bool) $validated['has_gbna'];
+        }
+
         Atm::create($validated);
         return redirect()->back();
     }
@@ -43,6 +47,10 @@ class AtmController extends Controller
             'install_date'  => 'nullable|date',
             'notes'         => 'nullable|string',
         ]);
+
+        if (array_key_exists('has_gbna', $validated)) {
+            $validated['has_gbna'] = (bool) $validated['has_gbna'];
+        }
 
         $atm->update($validated);
         return redirect()->back();
