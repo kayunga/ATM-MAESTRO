@@ -8,8 +8,7 @@ use Illuminate\Database\Seeder;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Seed the real application data: the admin account, then banks,
-     * engineers, ATMs and calls, then the scheduled PM records.
+     * Seed the application accounts and the current bank, engineer, and ATM data.
      *
      * Requires SEED_ADMIN_PASSWORD and SEED_ENGINEER_PASSWORD.
      */
@@ -18,7 +17,6 @@ class DatabaseSeeder extends Seeder
         $this->call([
             AdminUserSeeder::class,
             TechmastersSeeder::class,
-            MaintenanceSeeder::class,
         ]);
     }
 }

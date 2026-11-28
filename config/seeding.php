@@ -16,7 +16,7 @@ return [
     'admin_password' => env('SEED_ADMIN_PASSWORD') ?: 'admin@123',
     'engineer_password' => env('SEED_ENGINEER_PASSWORD') ?: 'test@1234',
 
-    // TechmastersSeeder wipes banks, ATMs, engineers, calls and job cards.
-    // It refuses to run over existing job cards unless this is true.
+    // TechmastersSeeder resets seedable bank, engineer, and ATM data.
+    // Operational call, maintenance, and job-card records are cleared and not seeded.
     'allow_reset' => (bool) env('SEED_ALLOW_RESET', false),
 ];
