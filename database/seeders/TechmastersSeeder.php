@@ -114,7 +114,7 @@ class TechmastersSeeder extends Seeder
 
         // ── Engineers + Portal User Accounts ──────────────────────────────────
         // Each engineer gets a user account for the portal.
-        // Login: firstname.lastname@techmasters.zm (or firstname@techmasters.zm)
+        // Login: firstname.lastname@techmasters.co.zm (or firstname@techmasters.zm)
         // Password: test@1234
         $engineerData = [
             ['name' => 'Albert',      'region' => 'Lusaka'],
@@ -142,7 +142,7 @@ class TechmastersSeeder extends Seeder
 
         foreach ($engineerData as $eng) {
             $firstName = strtolower($eng['name']);
-            $email     = "{$firstName}@techmasters.zm";
+            $email     = "{$firstName}@techmasters.co.zm";
 
             $userId = DB::table('users')->insertGetId([
                 'name'              => $eng['name'],
