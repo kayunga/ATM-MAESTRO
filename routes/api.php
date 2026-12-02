@@ -5,6 +5,7 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\EngineerAtmController;
 use App\Http\Controllers\Api\JobCardController as ApiJobCardController;
+use App\Http\Controllers\Api\PushTokenController;
 /*
 |--------------------------------------------------------------------------
 | NCR ATM Fleet Manager — API Routes
@@ -55,6 +56,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
         Route::get('/me', [AuthController::class, 'me'])->name('me');
+        Route::put('/me/push-token', [PushTokenController::class, 'store'])->name('me.push-token.store');
+        Route::delete('/me/push-token', [PushTokenController::class, 'destroy'])->name('me.push-token.destroy');
         Route::put('/me/signature', [AuthController::class, 'updateSignature'])->name('me.signature.update');
         Route::put('/me/password', [AuthController::class, 'updatePassword'])->name('me.password.update');
 

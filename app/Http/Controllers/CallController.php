@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Call;
+use App\Services\ExpoPushNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -142,7 +143,7 @@ class CallController extends Controller
         return response()->json($calls);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, ExpoPushNotificationService $pushNotifications): JsonResponse
     {
         $data = $request->validate([
             'atm_id'               => ['required', 'exists:atms,id'],
@@ -166,11 +167,14 @@ class CallController extends Controller
         ]);
 
         $call->load(['atm.bank', 'engineer', 'assignedBy', 'jobCards']);
+        if ($call->assigned_engineer_id) $pushNotifications->callAssigned($call);
+
         return response()->json($this->format($call), 201);
     }
 
-    public function update(Request $request, Call $call): JsonResponse
+    public function update(Request $request, Call $call, ExpoPushNotificationService $pushNotifications): JsonResponse
     {
+        $previousEngineerId = $call->assigned_engineer_id;
         $data = $request->validate([
             'call_type'            => ['sometimes', 'in:new,old,repeat'],
             'priority'             => ['sometimes', 'in:low,medium,high'],
@@ -230,6 +234,10 @@ class CallController extends Controller
 
         $call->update($data);
         $call->load(['atm.bank', 'engineer', 'assignedBy', 'jobCards']);
+        if ($call->assigned_engineer_id && $call->assigned_engineer_id !== $previousEngineerId) {
+            $pushNotifications->callAssigned($call);
+        }
+
         return response()->json($this->format($call));
     }
 

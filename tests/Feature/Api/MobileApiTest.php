@@ -5,10 +5,13 @@ use App\Models\Bank;
 use App\Models\Call;
 use App\Models\Engineer;
 use App\Models\JobCard;
+use App\Models\PushToken;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 
@@ -62,6 +65,121 @@ it('authenticates mobile engineers regardless of email casing', function () {
         'password' => 'password',
     ])->assertOk()
         ->assertJsonPath('engineer.email', 'Engineer@Techmasters.zm');
+});
+
+it('registers and removes only the signed-in user push token', function () {
+    $user = User::factory()->create();
+    $otherUser = User::factory()->create();
+    Sanctum::actingAs($user);
+
+    $token = 'ExpoPushToken[mobileDevice123]';
+    $this->putJson('/api/v1/me/push-token', ['token' => $token, 'platform' => 'android'])
+        ->assertOk();
+
+    $this->assertDatabaseHas('engineer_push_tokens', [
+        'user_id' => $user->id,
+        'token' => $token,
+        'platform' => 'android',
+    ]);
+
+    Sanctum::actingAs($otherUser);
+    $this->deleteJson('/api/v1/me/push-token', ['token' => $token])->assertOk();
+    $this->assertDatabaseHas('engineer_push_tokens', ['user_id' => $user->id, 'token' => $token]);
+
+    Sanctum::actingAs($user);
+    $this->deleteJson('/api/v1/me/push-token', ['token' => $token])->assertOk();
+    $this->assertDatabaseMissing('engineer_push_tokens', ['token' => $token]);
+});
+
+it('sends call details to the assigned engineer push token', function () {
+    $user = User::factory()->create();
+    $engineer = Engineer::create([
+        'user_id' => $user->id,
+        'name' => 'Mobile Engineer',
+        'region' => 'Lusaka',
+    ]);
+    $bank = Bank::create(['name' => 'Example Bank', 'short_code' => 'EX']);
+    $atm = Atm::create([
+        'terminal_id' => 'ATM-100',
+        'model' => 'NCR 6684',
+        'location' => 'Lusaka',
+        'bank_id' => $bank->id,
+        'engineer_id' => $engineer->id,
+    ]);
+    $call = Call::create([
+        'atm_id' => $atm->id,
+        'priority' => 'high',
+        'status' => 'pending',
+        'fault_description' => 'Cash dispenser is jammed.',
+    ]);
+    $callId = $call->id;
+
+    Sanctum::actingAs($user);
+    $token = 'ExpoPushToken[mobileDevice123]';
+    $this->putJson('/api/v1/me/push-token', ['token' => $token, 'platform' => 'android'])->assertOk();
+
+    Http::fake([
+        'https://exp.host/--/api/v2/push/send' => Http::response(['data' => [['status' => 'ok']]]),
+    ]);
+
+    $this->postJson("/api/v1/engineer/calls/{$call->id}/assign")->assertOk();
+
+    Http::assertSent(function (HttpRequest $request) use ($callId, $token): bool {
+        $message = $request->data()[0] ?? [];
+
+        return $request->url() === 'https://exp.host/--/api/v2/push/send'
+            && ($message['to'] ?? null) === $token
+            && ($message['title'] ?? null) === 'Call assigned: Example Bank · ATM-100'
+            && ($message['body'] ?? null) === 'Fault: Cash dispenser is jammed. · Priority: HIGH'
+            && ($message['data']['callId'] ?? null) === $callId;
+    });
+});
+
+it('notifies engineers when admins create or reassign a call', function () {
+    $admin = User::factory()->create(['is_admin' => true]);
+    $engineerUser = User::factory()->create();
+    $engineer = Engineer::create([
+        'user_id' => $engineerUser->id,
+        'name' => 'Mobile Engineer',
+        'region' => 'Lusaka',
+    ]);
+    $bank = Bank::create(['name' => 'Example Bank', 'short_code' => 'EX']);
+    $atm = Atm::create([
+        'terminal_id' => 'ATM-100',
+        'model' => 'NCR 6684',
+        'location' => 'Lusaka',
+        'bank_id' => $bank->id,
+        'engineer_id' => $engineer->id,
+    ]);
+    PushToken::create([
+        'user_id' => $engineerUser->id,
+        'token' => 'ExpoPushToken[mobileDevice123]',
+        'platform' => 'android',
+    ]);
+    $existingCall = Call::create([
+        'atm_id' => $atm->id,
+        'priority' => 'medium',
+        'status' => 'pending',
+        'fault_description' => 'Cash dispenser is jammed.',
+    ]);
+    Http::fake([
+        'https://exp.host/--/api/v2/push/send' => Http::response(['data' => [['status' => 'ok']]]),
+    ]);
+
+    Sanctum::actingAs($admin);
+    $this->postJson('/calls', [
+        'atm_id' => $atm->id,
+        'call_type' => 'new',
+        'priority' => 'high',
+        'fault_description' => 'Card reader is not responding.',
+        'assigned_engineer_id' => $engineer->id,
+    ])->assertCreated();
+
+    $this->putJson("/calls/{$existingCall->id}", [
+        'assigned_engineer_id' => $engineer->id,
+    ])->assertOk();
+
+    Http::assertSentCount(2);
 });
 
 it('accepts a mobile JPEG engineer signature data URL', function () {
