@@ -207,6 +207,23 @@ Laravel needs a secret key to encrypt sessions and cookies.
 Everything else (`APP_ENV=production`, `APP_DEBUG=false`, logging, sessions,
 cache) is already set inside the Dockerfile. You don't need to add anything.
 
+### Configure call emails and SLA reminders
+
+The application sends assignment and return notifications to the engineer and
+the ATM Department, and sends SLA reminders to the department. The department
+address defaults to `kayungaxl@gmail.com`; set `ATM_DEPARTMENT_EMAIL` to
+override it. Configure a real SMTP mailer (`MAIL_MAILER=smtp`, `MAIL_HOST`,
+`MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SCHEME`, and
+`MAIL_FROM_ADDRESS`) in Vercel before expecting email delivery. The starter
+configuration uses `MAIL_MAILER=log`, which does not deliver email.
+
+Laravel schedules the SLA reminder command to run every minute. This Vercel
+container does not run a scheduler process, so SLA reminders will not run
+automatically on this deployment unless a scheduler invokes
+`php artisan schedule:run` at least once per minute in an environment with
+the application code and database access. Use a host that supports scheduled
+commands or run the scheduler from a separate trusted worker.
+
 ---
 
 ## Part 5 — Create the database tables (migrations)

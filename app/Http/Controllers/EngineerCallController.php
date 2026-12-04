@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Call;
 use App\Models\Engineer;
 use App\Models\JobCard;
+use App\Services\CallEmailNotificationService;
 use App\Services\ExpoPushNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -183,7 +184,11 @@ class EngineerCallController extends Controller
         return response()->json(['message' => 'Note saved.']);
     }
 
-    public function returnCall(Request $request, Call $call): JsonResponse
+    public function returnCall(
+        Request $request,
+        Call $call,
+        CallEmailNotificationService $emailNotifications,
+    ): JsonResponse
     {
         $engineer = Engineer::where('user_id', Auth::id())->firstOrFail();
 
@@ -201,10 +206,17 @@ class EngineerCallController extends Controller
             'status'               => 'pending',
         ]);
 
+        $emailNotifications->callReturned($call);
+
         return response()->json(['message' => 'Call returned to pending pool.']);
     }
 
-    public function assign(Request $request, Call $call, ExpoPushNotificationService $pushNotifications): JsonResponse
+    public function assign(
+        Request $request,
+        Call $call,
+        ExpoPushNotificationService $pushNotifications,
+        CallEmailNotificationService $emailNotifications,
+    ): JsonResponse
     {
         $engineer = Engineer::where('user_id', Auth::id())->firstOrFail();
 
@@ -219,6 +231,7 @@ class EngineerCallController extends Controller
         ]);
 
         $pushNotifications->callAssigned($call);
+        $emailNotifications->callAssigned($call);
 
         return response()->json(['message' => 'Call assigned to you.']);
     }

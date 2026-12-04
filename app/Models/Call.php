@@ -18,7 +18,7 @@ class Call extends Model
         'call_type', 'status', 'priority',
         'fault_description', 'notes', 'resolution_notes',
         'assigned_at', 'resolved_at', 'escalated_at',
-        'sla_breach_at', 'sla_breached', 'closed_at',
+        'sla_breach_at', 'sla_breached', 'closed_at', 'sla_reminder_sent_at',
     ];
 
     protected $casts = [
@@ -26,6 +26,7 @@ class Call extends Model
         'resolved_at'   => 'datetime',
         'escalated_at'  => 'datetime',
         'sla_breach_at' => 'datetime',
+        'sla_reminder_sent_at' => 'datetime',
         'closed_at'     => 'datetime',
         'sla_breached'  => 'boolean',
     ];

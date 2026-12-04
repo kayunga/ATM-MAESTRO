@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Call;
+use App\Services\CallEmailNotificationService;
 use App\Services\ExpoPushNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -143,7 +144,11 @@ class CallController extends Controller
         return response()->json($calls);
     }
 
-    public function store(Request $request, ExpoPushNotificationService $pushNotifications): JsonResponse
+    public function store(
+        Request $request,
+        ExpoPushNotificationService $pushNotifications,
+        CallEmailNotificationService $emailNotifications,
+    ): JsonResponse
     {
         $data = $request->validate([
             'atm_id'               => ['required', 'exists:atms,id'],
@@ -167,12 +172,22 @@ class CallController extends Controller
         ]);
 
         $call->load(['atm.bank', 'engineer', 'assignedBy', 'jobCards']);
-        if ($call->assigned_engineer_id) $pushNotifications->callAssigned($call);
+        if ($call->assigned_engineer_id) {
+            $pushNotifications->callAssigned($call);
+            $emailNotifications->callAssigned($call);
+        } else {
+            $emailNotifications->callCreated($call);
+        }
 
         return response()->json($this->format($call), 201);
     }
 
-    public function update(Request $request, Call $call, ExpoPushNotificationService $pushNotifications): JsonResponse
+    public function update(
+        Request $request,
+        Call $call,
+        ExpoPushNotificationService $pushNotifications,
+        CallEmailNotificationService $emailNotifications,
+    ): JsonResponse
     {
         $previousEngineerId = $call->assigned_engineer_id;
         $data = $request->validate([
@@ -189,6 +204,7 @@ class CallController extends Controller
         if (isset($data['priority']) && $data['priority'] !== $call->priority) {
             $slaHours = self::SLA_HOURS[$data['priority']] ?? 3;
             $data['sla_breach_at'] = $call->created_at->copy()->addHours($slaHours);
+            $data['sla_reminder_sent_at'] = null;
         }
 
         // ── Trigger 1: Unassigning engineer → pending ────────────────────────────
@@ -234,8 +250,11 @@ class CallController extends Controller
 
         $call->update($data);
         $call->load(['atm.bank', 'engineer', 'assignedBy', 'jobCards']);
-        if ($call->assigned_engineer_id && $call->assigned_engineer_id !== $previousEngineerId) {
+        if ($call->assigned_engineer_id && (int) $call->assigned_engineer_id !== (int) $previousEngineerId) {
             $pushNotifications->callAssigned($call);
+            $emailNotifications->callAssigned($call);
+        } elseif ($previousEngineerId && !$call->assigned_engineer_id) {
+            $emailNotifications->callUnassigned($call);
         }
 
         return response()->json($this->format($call));
