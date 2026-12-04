@@ -4,7 +4,7 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import { router, usePage } from "@inertiajs/react";
 
 // ── Modules ──────────────────────────────────────────────────────────────────
-import { C, NCR_MODELS, STATUSES, MAINT_TYPES, MAINT_STATUS, ZAMBIA_BANKS, bankColor, PAGE_SIZE } from "./constants";
+import { C, NCR_MODELS, STATUSES, MAINT_TYPES, MAINT_STATUS, bankColor, PAGE_SIZE } from "./constants";
 import { fmt, fmtISO, today, qtr, statusColor, statusBg, mColor, mBg, normAtm, normBank, normMaint, addCompanyLogo, getCompanyLogoData } from "./helpers";
 import { useToast, usePagination } from "./hooks";
 import { Badge, Btn, Input, Modal, Card, StatCard, EmptyState, Confirm, Checkbox, Paginator, BulkBar } from "./components/ui";
@@ -559,7 +559,7 @@ const BankForm = ({initial,onSave,onClose}) => {
   return (
     <div style={{display:"flex",flexDirection:"column",gap:16}}>
       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
-        <Input label="Bank Name" value={form.name} onChange={set("name")} required options={ZAMBIA_BANKS.map(b=>({value:b,label:b}))}/>
+        <Input label="Bank Name" value={form.name} onChange={set("name")} required placeholder="Enter bank or client name"/>
         <Input label="Short Code" value={form.shortCode} onChange={set("shortCode")} required placeholder="ZNC"/>
         <Input label="Contact Person" value={form.contactPerson} onChange={set("contactPerson")} placeholder="John Doe"/>
         <Input label="Contact Phone" value={form.contactPhone} onChange={set("contactPhone")} placeholder="+260 211 000 000"/>
