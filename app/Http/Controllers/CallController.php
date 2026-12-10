@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Call;
+use App\Services\CallNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -142,7 +143,7 @@ class CallController extends Controller
         return response()->json($calls);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, CallNotificationService $notifications): JsonResponse
     {
         $data = $request->validate([
             'atm_id'               => ['required', 'exists:atms,id'],
@@ -166,11 +167,16 @@ class CallController extends Controller
         ]);
 
         $call->load(['atm.bank', 'engineer', 'assignedBy', 'jobCards']);
+        $notifications->created($call);
+
         return response()->json($this->format($call), 201);
     }
 
-    public function update(Request $request, Call $call): JsonResponse
+    public function update(Request $request, Call $call, CallNotificationService $notifications): JsonResponse
     {
+        $previousEngineerId = $call->assigned_engineer_id;
+        $previousEngineerName = $call->engineer?->name;
+
         $data = $request->validate([
             'call_type'            => ['sometimes', 'in:new,old,repeat'],
             'priority'             => ['sometimes', 'in:low,medium,high'],
@@ -185,6 +191,7 @@ class CallController extends Controller
         if (isset($data['priority']) && $data['priority'] !== $call->priority) {
             $slaHours = self::SLA_HOURS[$data['priority']] ?? 3;
             $data['sla_breach_at'] = $call->created_at->copy()->addHours($slaHours);
+            $data['sla_reminder_sent_at'] = null;
         }
 
         // ── Trigger 1: Unassigning engineer → pending ────────────────────────────
@@ -229,7 +236,17 @@ class CallController extends Controller
         }
 
         $call->update($data);
+        $call->refresh();
         $call->load(['atm.bank', 'engineer', 'assignedBy', 'jobCards']);
+
+        if ($previousEngineerId !== $call->assigned_engineer_id) {
+            if ($call->assigned_engineer_id) {
+                $notifications->assigned($call);
+            } elseif ($previousEngineerId) {
+                $notifications->unassigned($call, $previousEngineerName);
+            }
+        }
+
         return response()->json($this->format($call));
     }
 

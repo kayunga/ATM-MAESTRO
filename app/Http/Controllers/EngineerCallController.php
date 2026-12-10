@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Call;
 use App\Models\Engineer;
 use App\Models\JobCard;
+use App\Services\CallNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -182,7 +183,7 @@ class EngineerCallController extends Controller
         return response()->json(['message' => 'Note saved.']);
     }
 
-    public function returnCall(Request $request, Call $call): JsonResponse
+    public function returnCall(Request $request, Call $call, CallNotificationService $notifications): JsonResponse
     {
         $engineer = Engineer::where('user_id', Auth::id())->firstOrFail();
 
@@ -199,11 +200,14 @@ class EngineerCallController extends Controller
             'assigned_at'          => null,
             'status'               => 'pending',
         ]);
+        $call->refresh();
+        $call->load(['atm.bank', 'engineer']);
+        $notifications->unassigned($call, $engineer->name);
 
         return response()->json(['message' => 'Call returned to pending pool.']);
     }
 
-    public function assign(Request $request, Call $call): JsonResponse
+    public function assign(Request $request, Call $call, CallNotificationService $notifications): JsonResponse
     {
         $engineer = Engineer::where('user_id', Auth::id())->firstOrFail();
 
@@ -216,6 +220,9 @@ class EngineerCallController extends Controller
             'assigned_at'          => now(),
             'status'               => 'assigned',
         ]);
+        $call->refresh();
+        $call->load(['atm.bank', 'engineer']);
+        $notifications->assigned($call);
 
         return response()->json(['message' => 'Call assigned to you.']);
     }

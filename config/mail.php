@@ -115,4 +115,6 @@ return [
         'name' => env('MAIL_FROM_NAME', 'Example'),
     ],
 
+    'department_address' => env('ATM_DEPARTMENT_EMAIL', 'kayungaxl@gmail.com'),
+
 ];
